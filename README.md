@@ -324,3 +324,68 @@ The following are **future work**, not Stage 1 deliverables:
 
 ---
 
+
+## Stage 2: Synthetic Visual Perception and CNN Policy
+
+**Implementation branch:** `feature/phase-2-cnn-perception`
+
+Stage 2 adds a synthetic top-down RGB renderer, reproducible map-separated imitation dataset generation, a compact PyTorch CNN, training and held-out evaluation scripts. The CNN predicts one of three actions: `MOVE_FORWARD`, `TURN_LEFT`, or `TURN_RIGHT`.
+
+> **Important limitation:** the renderer produces synthetic 2D images. This validates a software perception/training pipeline; it is not evidence of real-camera perception or safe autonomous navigation. Labels are generated from the existing A* path-to-actions expert and therefore teach imitation of that reference policy.
+
+### Install
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e .
+python -m pip install pytest
+```
+
+For NVIDIA GPU training, install a PyTorch build compatible with the installed NVIDIA driver using the official PyTorch installation selector. Verify with:
+
+```powershell
+python -c "import torch; print(torch.__version__); print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU')"
+```
+
+### Generate dataset
+
+```powershell
+python scripts/generate_dataset.py --seed 42 --train-episodes 24 --validation-episodes 6 --test-episodes 6
+```
+
+Outputs: `data/processed/train.npz`, `validation.npz`, `test.npz`, and `manifest.json`. Splits use disjoint seed ranges so maps, rather than individual frames, are separated. Dataset files are generated locally and should not be committed if they become large.
+
+### Train and evaluate
+
+```powershell
+python scripts/train_policy.py --epochs 20 --batch-size 32 --seed 42
+python scripts/evaluate_policy.py
+```
+
+The training script automatically selects CUDA when PyTorch reports it available; otherwise it runs on CPU. The best validation checkpoint and training history are written under `models/checkpoints/`. The final test split is evaluated separately and must not be used for model selection.
+
+### Tests
+
+```powershell
+python -m pytest -q
+```
+
+### Stage 2 deliverables
+
+- `vision/renderer.py`: synthetic RGB camera observation renderer.
+- `vision/dataset.py`: reproducible map-level dataset generation and manifest.
+- `models/cnn.py`: lightweight CNN with three action logits.
+- `training/data.py`: RGB tensor conversion and normalization.
+- `scripts/train_policy.py`: supervised training, validation accuracy and confusion matrix.
+- `scripts/evaluate_policy.py`: held-out test evaluation.
+- `tests/test_vision.py`: renderer and CNN contract tests.
+
+### Known limitations
+
+- The renderer is top-down and synthetic; no camera perspective, depth, occlusion, lens distortion, or real-world domain shift is modeled.
+- The expert policy's action labels depend on the A* route and current path-to-actions behavior. The learned model is not guaranteed to generalize to unseen geometry.
+- The dataset generator currently samples two rectangular obstacles and retries maps that are not solvable by the current A* grid planner.
+- Training and metrics have not been executed in this remote repository-editing session. Do not report accuracy, GPU use, training completion, or test success until the commands above are run locally and their outputs recorded.
+- Closed-loop integration, ONNX export, latency benchmarking, quantization, and behavioral validation belong to later project stages.
