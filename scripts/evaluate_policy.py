@@ -11,7 +11,7 @@ from robotic_ai.training.evaluate import evaluate_classifier
 def main():
     parser = argparse.ArgumentParser(description="Evaluate the trained policy on held-out maps")
     parser.add_argument("--data", default="data/processed/test.npz")
-    parser.add_argument("--checkpoint", default="models/checkpoints/best.pt")
+    parser.add_argument("--checkpoint", default="models/checkpoints/cnn_spatial_v1/best.pt")
     args = parser.parse_args()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     checkpoint = torch.load(args.checkpoint, map_location=device, weights_only=False)

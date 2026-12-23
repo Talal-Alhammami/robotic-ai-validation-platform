@@ -1,0 +1,42 @@
+{
+  "dataset_version": "1.0.0",
+  "seed": 42,
+  "image_size": [
+    224,
+    224
+  ],
+  "channels": "RGB",
+  "normalization": {
+    "mean": [
+      0.5,
+      0.5,
+      0.5
+    ],
+    "std": [
+      0.5,
+      0.5,
+      0.5
+    ]
+  },
+  "action_mapping": {
+    "0": "MOVE_FORWARD",
+    "1": "TURN_LEFT",
+    "2": "TURN_RIGHT"
+  },
+  "label_source": "A* path converted to actions (imitation-learning reference, not optimality proof)",
+  "renderer": "synthetic top-down 2D scene; not real camera data",
+  "splits": {
+    "train": {
+      "episodes": 24,
+      "samples": 1980
+    },
+    "validation": {
+      "episodes": 6,
+      "samples": 498
+    },
+    "test": {
+      "episodes": 6,
+      "samples": 498
+    }
+  }
+}

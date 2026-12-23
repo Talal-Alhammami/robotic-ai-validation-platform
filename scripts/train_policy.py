@@ -7,6 +7,7 @@ import numpy as np
 import torch
 from torch import nn
 from torch.utils.data import DataLoader
+from torch.utils.data import WeightedRandomSampler
 
 from robotic_ai.models import RobotActionCNN
 from robotic_ai.training.data import RobotImageDataset
@@ -34,7 +35,7 @@ def evaluate(model, loader, device):
 def main():
     parser = argparse.ArgumentParser(description="Train CNN by supervised imitation learning")
     parser.add_argument("--data", default="data/processed")
-    parser.add_argument("--output", default="models/checkpoints")
+    parser.add_argument("--output", default="models/checkpoints/cnn_spatial_v1")
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--lr", type=float, default=1e-3)
@@ -49,10 +50,54 @@ def main():
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    train_ds = RobotImageDataset(Path(args.data) / "train.npz")
-    val_ds = RobotImageDataset(Path(args.data) / "validation.npz")
-    train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, num_workers=0)
-    val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=0)
+    train_ds = RobotImageDataset(Path(args.data) / "train.npz", augment=True)
+    val_ds = RobotImageDataset(Path(args.data) / "validation.npz", augment=False)
+    #train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, num_workers=0)
+    #val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=0)
+
+    # Count samples for each class
+    class_counts = np.bincount(
+        train_ds.labels,
+        minlength=3
+    )
+
+    print("Original class distribution:", class_counts)
+
+    # Ensure all classes exist
+    if np.any(class_counts == 0):
+        raise ValueError("All three classes must exist")
+
+    # Calculate class weights
+    class_weights = 1.0 / class_counts
+
+    # Assign weight to each sample
+    sample_weights = class_weights[train_ds.labels]
+
+    # Create balanced sampler
+    sampler = WeightedRandomSampler(
+        weights=torch.as_tensor(
+            sample_weights,
+            dtype=torch.double
+        ),
+        num_samples=len(train_ds),
+        replacement=True
+    )
+
+    # Training DataLoader
+    train_loader = DataLoader(
+        train_ds,
+        batch_size=args.batch_size,
+        sampler=sampler,
+        num_workers=0
+    )
+
+    # Validation DataLoader
+    val_loader = DataLoader(
+        val_ds,
+        batch_size=args.batch_size,
+        shuffle=False,
+        num_workers=0
+    )
 
     model = RobotActionCNN().to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)
